@@ -1,0 +1,16 @@
+{
+  "name": "rumah123-weekly-ig-post-generator",
+  "version": "1.0.0",
+  "description": "Fetches the latest Indonesian property news and auto-generates a ready-to-post Instagram caption for Rumah123, on a weekly schedule.",
+  "main": "src/index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "dependencies": {
+    "rss-parser": "^3.13.0",
+    "@anthropic-ai/sdk": "^0.32.0",
+    "dotenv": "^16.4.5"
+  },
+  "license": "MIT"
+}

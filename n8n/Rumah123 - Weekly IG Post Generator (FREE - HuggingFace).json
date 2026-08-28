@@ -1,0 +1,169 @@
+{
+  "name": "Rumah123 - Weekly IG Post Generator (FREE - HuggingFace)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "43b7bae8-3e10-47cf-a7b4-cb5825afc724",
+      "name": "Weekly Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://news.google.com/rss/search?q=properti%20Indonesia%20OR%20KPR%20OR%20harga%20rumah&hl=id&gl=ID&ceid=ID:id",
+        "options": {}
+      },
+      "id": "0e5b9e7c-765f-4fb6-a900-05c8a9a37ba9",
+      "name": "Fetch Property News (RSS)",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.1,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Keep only the top 5 most recent items and shape them for the AI prompt\nconst items = $input.all().slice(0, 5);\nconst newsList = items\n  .map((item, i) => `${i + 1}. ${item.json.title} (${item.json.pubDate})`)\n  .join('\\n');\n\nreturn [{ json: { newsList } }];"
+      },
+      "id": "a7cc8322-e5f5-4baf-86b8-5fb2d6258d0c",
+      "name": "Format Top 5 Headlines",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        464,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://router.huggingface.co/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: \"meta-llama/Llama-3.1-8B-Instruct\", messages: [ { role: \"system\", content: \"You are the social media copywriter for Rumah123, Indonesia's leading property platform. Brand voice: professional, trustworthy, and relatable to everyday property seekers - never pushy, never sounding like a bank ad.\\n\\nYou will be given 3-5 recent Indonesian property news headlines. Pick the ONE most relevant to everyday home buyers/renters, and turn it into a single Instagram caption.\\n\\nSTRICT RULES - follow exactly, do not deviate:\\n1. Maximum 100 words in the caption body, NOT counting hashtags. Count your words before finishing.\\n2. Include EXACTLY ONE question in the entire caption, placed only at the very end, to invite comments. Do not ask any other question anywhere else in the text.\\n3. Do not answer your own question. End on the question itself.\\n4. Include the call-to-action only ONCE, phrased casually (e.g. \\\"cek di Rumah123\\\" or \\\"yuk cari di Rumah123\\\") - never phrases like \\\"we will help you\\\" that sound like a bank/corporate ad.\\n5. Use casual, warm Bahasa Indonesia mixed lightly with English, like how urban Indonesian millennials talk - not stiff or formal.\\n6. Add exactly 6-10 relevant hashtags at the very end, on their own line.\\n7. Output ONLY the final caption text. No preamble, no notes, no markdown, no explanation of your choices.\" }, { role: \"user\", content: \"Here are this week's property news headlines from Indonesia:\\n\\n\" + $json.newsList + \"\\n\\nWrite the Instagram caption now.\" } ] }) }}",
+        "options": {}
+      },
+      "id": "20eee6de-c2d7-4d68-ac33-98ce278e0ee8",
+      "name": "Generate Caption (HuggingFace - FREE)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        688,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "Af97hfQbne9sIEBo",
+          "name": "Header Auth account"
+        }
+      },
+      "notes": "Requires a free Hugging Face account + access token. Create the token at https://huggingface.co/settings/tokens (Read scope is enough), then create an 'HTTP Header Auth' credential in n8n with Header Name = Authorization and Value = Bearer hf_xxxxxxxxxxxx"
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nlet caption = response.choices?.[0]?.message?.content?.trim() || 'ERROR: no caption returned - check API response shape';\n\n// Keep cleaning until no more literal \\n sequences remain,\n// in case the API double-escaped the backslashes\nwhile (caption.includes('\\\\n')) {\n  caption = caption.replace(/\\\\n/g, '\\n');\n}\n\nreturn [{ json: { caption } }];"
+      },
+      "id": "4dd96466-712e-4ffa-8d65-c2a951be4c9d",
+      "name": "Extract Caption Text",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        912,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Weekly Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch Property News (RSS)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Property News (RSS)": {
+      "main": [
+        [
+          {
+            "node": "Format Top 5 Headlines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Top 5 Headlines": {
+      "main": [
+        [
+          {
+            "node": "Generate Caption (HuggingFace - FREE)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Caption (HuggingFace - FREE)": {
+      "main": [
+        [
+          {
+            "node": "Extract Caption Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Caption Text": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "95454938-c4d1-4a1e-a50a-37ff7e31c18f",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b98dd3e70202671122ee057d73aad457549ca5e198af6f29be86f5eb77ed1646"
+  },
+  "nodeGroups": [],
+  "id": "gQj4iQnxsFZImHfQ",
+  "tags": []
+}
